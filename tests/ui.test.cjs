@@ -520,3 +520,25 @@ test("icons fall back to embedded SVG when the Flaticon CDN is blocked", { timeo
   assert.ok(await page.locator(".dash-header svg path, .dash-header svg rect").count());
   assert.equal(await page.locator(".orbit-icon-credit a").getAttribute("href"), "https://www.flaticon.com/uicons");
 });
+
+test('Orbit motion is finite, respects reduced motion and does not animate board pan/zoom', { timeout: 20000 }, async t => {
+  const { page } = await openPage(t, { width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const card = page.locator('.board-card').first();
+  assert.equal(await card.evaluate(el => getComputedStyle(el).animationName), 'orbit-tile');
+  assert.equal(await card.evaluate(el => getComputedStyle(el).animationIterationCount), '1');
+  await page.locator('.create-card').click();
+  const sheet = page.locator('.sheet');
+  assert.equal(await sheet.evaluate(el => getComputedStyle(el).animationName), 'orbit-sheet');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await sheet.evaluate(el => getComputedStyle(el).animationName), 'none');
+  assert.equal(await card.evaluate(el => getComputedStyle(el).animationName), 'none');
+  await page.getByRole('button', { name: 'Закрити меню' }).click();
+  await createBoard(page, 'Motion test');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).animationName), 'orbit-arrive');
+  assert.equal(await page.locator('.world').evaluate(el => getComputedStyle(el).animationName), 'none');
+  assert.equal(await page.locator('.world').evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).animationName), 'none');
+});
