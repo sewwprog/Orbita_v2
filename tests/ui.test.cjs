@@ -203,7 +203,7 @@ test('safe-area insets and reduced transparency are respected', { timeout: 20000
     assert.notEqual(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
     await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
     assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
-    assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(27, 27, 38)');
+    assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(32, 32, 32)');
     assert.deepEqual(errors, []);
   }
 });
