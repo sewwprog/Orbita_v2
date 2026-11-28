@@ -421,7 +421,10 @@ test('notes, history, duplicate notifications, and local persistence', { timeout
   await page.getByRole('button', { name: 'Готово', exact: true }).first().click();
   await page.getByRole('button', { name: 'Дублювати блок' }).click();
   assert.equal(await page.locator('.node').count(), 2);
-  assert.equal(await page.locator('.toast').textContent(), 'Блоки дубльовано');
+  assert.equal(await page.locator('.toast').evaluate(el =>
+    Array.from(el.childNodes).filter(node => node.nodeType === Node.TEXT_NODE)
+      .map(node => node.textContent).join('').trim()
+  ), 'Блоки дубльовано');
   await page.locator('.toast').waitFor({ state: 'detached', timeout: 5000 });
   await page.getByRole('button', { name: 'Скасувати дію' }).click();
   assert.equal(await page.locator('.node').count(), 1);
@@ -441,8 +444,18 @@ test('offline shell activates and board data survives an offline reload', { time
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await page.waitForFunction(() => navigator.serviceWorker.controller);
-  const cacheNames = await page.evaluate(() => caches.keys());
-  assert.ok(cacheNames.some(name => name.endsWith(':v4-responsive-glass')));
+  const shell = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    const prefix = 'orbit-shell:' + registration.scope + ':';
+    const names = (await caches.keys()).filter(name => name.startsWith(prefix));
+    const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png',
+      'icon-512.png', 'apple-touch-icon.png'];
+    const cache = names.length === 1 ? await caches.open(names[0]) : null;
+    return { names, cached: await Promise.all(assets.map(async asset =>
+      Boolean(cache && await cache.match(new URL(asset, registration.scope).href)))) };
+  });
+  assert.equal(shell.names.length, 1, 'exactly one active scoped shell cache');
+  assert.deepEqual(shell.cached, [true, true, true, true, true], 'all shell assets cached');
   await createBoard(page, 'Офлайн дошка');
   await page.getByRole('button', { name: 'Додати блок', exact: true }).click();
   await page.getByLabel('Текст блока').fill('Збережено без мережі');

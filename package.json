@@ -7,7 +7,8 @@
     "build": "node scripts/build.cjs",
     "check:build": "node scripts/build.cjs --check",
     "test": "npm run check:build && node --test tests/*.test.cjs",
-    "test:ui": "node --test tests/ui.test.cjs"
+    "test:ui": "node --test tests/ui.test.cjs",
+    "build:deploy": "node scripts/deploy.cjs"
   },
   "devDependencies": {
     "playwright": "1.61.1"
