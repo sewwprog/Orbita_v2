@@ -1,0 +1,114 @@
+// Orbit charts: self-contained, offline, stored with the board and its undo history.
+const graphH = Ce.createElement;
+const graphDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && value >= '0001-01-01' && Number.isFinite(Date.parse(value+'T00:00:00Z')) && new Date(value+'T00:00:00Z').toISOString().slice(0,10) === value;
+function graphToday() { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
+function graphNext(date, days=1) { const d=new Date(date+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+days); return new Date(Math.max(Date.parse('0001-01-01T00:00:00Z'),Math.min(Date.parse('9999-12-31T00:00:00Z'),d.getTime()))).toISOString().slice(0,10); }
+function graphDefault() { return {xLabel:'Дні',yLabel:'Значення',xMode:'date',style:'line',showValues:false,zeroBase:true,from:'',to:'',points:[]}; }
+function graphClean(raw, strict=false) {
+  if (!raw) return graphDefault();
+  if (typeof raw !== 'object' || !Array.isArray(raw.points) || raw.points.length>2000) { if(strict) throw Error('Некоректні дані графіка (максимум 2000 точок).'); return graphDefault(); }
+  const mode=raw.xMode==='number'?'number':'date', seen=new Set(), ids=new Set();
+  if(graphDay(raw.from)&&graphDay(raw.to)&&raw.from>raw.to)throw Error('Початок періоду графіка має бути перед кінцем.');
+  const points=raw.points.map(p=>{
+    if(!p || !graphDay(p.date) || typeof p.value!=='number' || !Number.isFinite(p.value) || Math.abs(p.value)>1e12 || (mode==='number' && (typeof p.x!=='number'||!Number.isFinite(p.x)||Math.abs(p.x)>1e12))) throw Error('Некоректна дата або координата точки графіка.');
+    const key=mode==='number'?p.x:p.date;
+    if(seen.has(key)) throw Error('У графіку не можна повторювати дати або координати X.'); seen.add(key);
+    let id=typeof p.id==='string'?p.id.slice(0,100):Ue();if(ids.has(id))id=Ue();ids.add(id);
+    return {id,date:p.date,x:Number.isFinite(p.x)?p.x:0,value:p.value,note:typeof p.note==='string'?p.note.slice(0,500):''};
+  });
+  return {xLabel:typeof raw.xLabel==='string'?raw.xLabel.slice(0,80):'Дні',yLabel:typeof raw.yLabel==='string'?raw.yLabel.slice(0,80):'Значення',xMode:mode,style:['line','area','bar'].includes(raw.style)?raw.style:'line',showValues:raw.showValues===true,zeroBase:raw.zeroBase!==false,from:graphDay(raw.from)?raw.from:'',to:graphDay(raw.to)?raw.to:'',points};
+}
+function graphSorted(chart) { return [...chart.points].sort((a,b)=>chart.xMode==='number'?a.x-b.x:a.date.localeCompare(b.date)); }
+const graphNumber = n => new Intl.NumberFormat('uk-UA',{maximumFractionDigits:3,notation:Math.abs(n)>=1e6?'compact':'standard'}).format(n);
+const graphDateLabel = d => new Date(d+'T00:00:00Z').toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
+function graphGeometry(chart,width=500,height=250) {
+  const points=graphSorted(chart).filter(p=>(!chart.from||p.date>=chart.from)&&(!chart.to||p.date<=chart.to));
+  const left=65,right=width-22,top=24,bottom=height-48;
+  const xv=p=>chart.xMode==='number'?p.x:Date.parse(p.date+'T00:00:00Z')/86400000;
+  let lo=0,hi=1,xlo=0,xhi=1;
+  if(points.length) {
+    lo=Math.min(...points.map(p=>p.value)); hi=Math.max(...points.map(p=>p.value));
+    if(chart.zeroBase){lo=Math.min(0,lo);hi=Math.max(0,hi);}
+    if(lo===hi){let pad=Math.max(1,Math.abs(lo)*.1);lo-=pad;hi+=pad;}else{const pad=(hi-lo)*.12;if(lo!==0)lo-=pad;if(hi!==0)hi+=pad;}
+    xlo=xv(points[0]);xhi=xv(points.at(-1));
+    if(chart.xMode==='date') { if(chart.from)xlo=Date.parse(chart.from+'T00:00:00Z')/86400000;if(chart.to)xhi=Date.parse(chart.to+'T00:00:00Z')/86400000; }
+  }
+  const y=value=>bottom-(value-lo)/(hi-lo)*(bottom-top);
+  const coords=points.map(p=>({...p,px:xlo===xhi?(left+right)/2:left+(xv(p)-xlo)/(xhi-xlo)*(right-left),py:y(p.value)}));
+  return {points:coords,left,right,top,bottom,lo,hi,y,baseline:y(Math.max(lo,Math.min(hi,0)))};
+}
+function GraphPlot({chart,onPoint,height=250}) {
+  const [active,setActive]=Ce.useState(null),g=graphGeometry(chart,500,height), point=g.points.find(p=>p.id===active);
+  const kids=[];
+  for(let i=0;i<=4;i++){const v=g.lo+(g.hi-g.lo)*i/4,yy=g.y(v);kids.push(graphH('line',{key:'g'+i,x1:g.left,y1:yy,x2:g.right,y2:yy,stroke:'#ffffff10'}),graphH('text',{key:'y'+i,x:g.left-9,y:yy+4,textAnchor:'end',fill:'#aaa4b8',fontSize:11},graphNumber(v)));}
+  const path=g.points.map((p,i)=>(i?'L':'M')+p.px+' '+p.py).join(' ');
+  if(chart.style==='area'&&g.points.length>1)kids.push(graphH('path',{key:'area',d:path+` L${g.points.at(-1).px} ${g.baseline} L${g.points[0].px} ${g.baseline} Z`,fill:'var(--accent)',opacity:.13}));
+  if(chart.style!=='bar')kids.push(graphH('path',{key:'line',d:path,stroke:'var(--accent)',strokeWidth:2.5,fill:'none',strokeLinejoin:'round'}));
+  const step=Math.max(1,Math.ceil(g.points.length/6));
+  let barWidth=32; for(let i=1;i<g.points.length;i++)barWidth=Math.min(barWidth,(g.points[i].px-g.points[i-1].px)*.65);barWidth=Math.max(.2,barWidth);
+  for(const [i,p] of g.points.entries()) {
+    if(i%step===0||i===g.points.length-1)kids.push(graphH('text',{key:'x'+p.id,x:p.px,y:g.bottom+18,textAnchor:'middle',fill:'#aaa4b8',fontSize:11},chart.xMode==='number'?graphNumber(p.x):graphDateLabel(p.date)));
+    if(chart.style==='bar')kids.push(graphH('rect',{key:'bar'+p.id,x:p.px-barWidth/2,y:Math.min(p.py,g.baseline),width:barWidth,height:Math.max(1,Math.abs(g.baseline-p.py)),rx:2,fill:'var(--accent)',opacity:.65}));
+    if(chart.showValues)kids.push(graphH('text',{key:'v'+p.id,x:p.px,y:p.py-12,textAnchor:'middle',fill:'#eeeaf3',fontSize:11},graphNumber(p.value)));
+    const hint=`${p.date} · ${chart.xMode==='number'?'X: '+p.x+' · ':''}${chart.yLabel}: ${p.value}${p.note?' · '+p.note:''}`;
+    kids.push(graphH('g',{key:p.id,role:'button',tabIndex:0,'data-chart-interactive':true,'aria-label':hint,onPointerDown:e=>e.stopPropagation(),onMouseEnter:()=>setActive(p.id),onMouseLeave:()=>setActive(null),onFocus:()=>setActive(p.id),onBlur:()=>setActive(null),onClick:()=>setActive(p.id),onDoubleClick:e=>{e.stopPropagation();onPoint?.(p.id);},onKeyDown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPoint?onPoint(p.id):setActive(p.id);}},children:undefined},graphH('title',null,hint),graphH('circle',{cx:p.px,cy:p.py,r:12,fill:'transparent'}),graphH('circle',{cx:p.px,cy:p.py,r:active===p.id?6:4,fill:'var(--accent)',stroke:'#1b1924',strokeWidth:2})));
+  }
+  kids.push(graphH('text',{key:'xl',x:(g.left+g.right)/2,y:height-6,textAnchor:'middle',fill:'#bbb4ca',fontSize:12},chart.xLabel),graphH('text',{key:'yl',transform:`translate(13 ${(g.top+g.bottom)/2}) rotate(-90)`,textAnchor:'middle',fill:'#bbb4ca',fontSize:12},chart.yLabel));
+  return graphH('div',{className:'graph-plot'},graphH('svg',{viewBox:`0 0 500 ${height}`,role:'img','aria-label':`${chart.yLabel} за ${chart.xLabel}`,children:kids}),!g.points.length&&graphH('div',{className:'graph-empty'},chart.points.length?'У цьому періоді немає точок':'Додай перше значення'),point&&graphH('div',{className:'graph-tooltip',role:'status'},graphH('small',null,point.date+(chart.xMode==='number'?' · X: '+graphNumber(point.x):'')),graphH('strong',null,chart.yLabel+': '+graphNumber(point.value)),point.note&&graphH('span',null,point.note)));
+}
+function graphOpen(id,pointId) { qe(id);m.editing=null;B('chart',id);m.graphPoint=pointId||null; }
+function graphShift(id,days) { const n=Ar(id),c=graphClean(n.chart),p=graphSorted(c);if(!p.length)return;const from=c.from||p[0].date,to=c.to||p.at(-1).date;Un(id,{chart:{...c,from:graphNext(from,days),to:graphNext(to,days)}}); }
+function GraphNode({n,active,connecting}) {
+  const ref=Ce.useRef(null),chart=graphClean(n.chart),points=graphSorted(chart),last=points.at(-1),previous=points.at(-2),delta=last&&previous?last.value-previous.value:null;
+  Ce.useLayoutEffect(()=>{if(ref.current)Zd(n.id,ref.current.offsetHeight);},[n.w,n.minH,n.chart,n.text]);
+  return graphH('div',{ref,'data-node':n.id,className:`node graph-node color-${n.color} ${active?'selected':''} ${connecting?'connect-source':''}`,style:{transform:`translate(${n.x}px,${n.y}px)`,width:n.w,minHeight:n.minH,'--accent':Ze.find(c=>c.id===n.color)?.hex},onDoubleClick:e=>{if(!e.target.closest('button,[data-chart-interactive]')){e.stopPropagation();graphOpen(n.id);}},role:'group','aria-label':'Графік: '+n.text},
+    graphH('div',{className:'node-head'},graphH('span',{className:'node-kind'},graphH(T,{name:'chart',size:16}),'Графік'),graphH('button',{className:'node-menu','aria-label':'Дії з блоком',onClick:()=>{qe(n.id);B('node');}},graphH(T,{name:'more',size:18}))),
+    graphH('div',{className:'graph-heading'},graphH('strong',null,n.text||'Новий графік'),last&&graphH('span',null,graphNumber(last.value),delta!==null&&graphH('small',{className:delta<0?'graph-down':'graph-up'},(delta>0?'+':'')+graphNumber(delta)+' до попередньої точки'))),
+    graphH(GraphPlot,{chart,onPoint:pid=>graphOpen(n.id,pid),height:Math.max(190,n.minH-165)}),
+    graphH('div',{className:'graph-controls'},graphH(oe,{icon:'plus',onClick:()=>graphOpen(n.id),children:'Додати значення'}),graphH(b,{icon:'edit',label:'Редагувати графік',onClick:()=>graphOpen(n.id)}),chart.xMode==='date'&&graphH(b,{icon:'back',label:'На 7 днів назад',onClick:()=>graphShift(n.id,-7)}),chart.xMode==='date'&&graphH(b,{icon:'arrow',label:'На 7 днів вперед',onClick:()=>graphShift(n.id,7)}),(chart.from||chart.to)&&graphH(b,{icon:'fit',label:'Усі дні',onClick:()=>Un(n.id,{chart:{...chart,from:'',to:''}})})),
+    active&&graphH(Ce.Fragment,null,graphH('button',{className:'quick-add','aria-label':'Додати пов’язаний блок',onClick:()=>Jd(n.id)},graphH(T,{name:'plus'})),graphH('button',{className:'connection-port','aria-label':'З’єднати цей блок',onClick:()=>{ut('connect');Cl(n.id);}},graphH('span')),graphH('div',{'data-resize':n.id,className:'resize-handle',role:'slider',tabIndex:0,'aria-label':'Розмір блока','aria-valuenow':n.w,'aria-valuemin':180,'aria-valuemax':1200,onKeyDown:e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();Un(n.id,{w:it(n.w+(e.key==='ArrowRight'?20:e.key==='ArrowLeft'?-20:0),180,1200),minH:it(n.minH+(e.key==='ArrowDown'?20:e.key==='ArrowUp'?-20:0),320,2000)});}}},'◢')));
+}
+function GraphEditor({node}) {
+  const chart=graphClean(node.chart),sorted=graphSorted(chart),initial=chart.points.find(p=>p.id===m.graphPoint),[editing,setEditing]=Ce.useState(initial?.id||null),[date,setDate]=Ce.useState(initial?.date||(sorted.length?graphNext(sorted.at(-1).date):graphToday())),[value,setValue]=Ce.useState(initial?String(initial.value):''),[x,setX]=Ce.useState(initial?String(initial.x):String(sorted.length?sorted.at(-1).x+1:1)),[note,setNote]=Ce.useState(initial?.note||''),[error,setError]=Ce.useState('');
+  const patch=p=>{const c={...graphClean(Ar(node.id).chart),...p};if(c.from&&c.to&&c.from>c.to){setError('Початок періоду має бути перед кінцем.');return;}Un(node.id,{chart:c});setError('');};
+  const field=(label,props)=>graphH('label',{className:'field-label'},label,graphH('input',props));
+  const select=(label,key,options)=>graphH('label',{className:'field-label'},label,graphH('select',{'aria-label':label,value:chart[key],onChange:e=>patch({[key]:e.target.value})},options.map(([v,label])=>graphH('option',{key:v,value:v},label))));
+  function edit(p){setEditing(p.id);setDate(p.date);setValue(String(p.value));setX(String(p.x));setNote(p.note);setError('');}
+  function reset(){setEditing(null);setValue('');setNote('');const pts=graphSorted(graphClean(Ar(node.id).chart));setDate(pts.length?graphNext(pts.at(-1).date):graphToday());setX(String(pts.length?pts.at(-1).x+1:1));}
+  function submit(e){e.preventDefault();const v=Number(value.replace(',','.')),xx=Number(x.replace(',','.'));
+    if(!graphDay(date)||!value.trim()||!Number.isFinite(v)||Math.abs(v)>1e12||(chart.xMode==='number'&&(!x.trim()||!Number.isFinite(xx)||Math.abs(xx)>1e12))){setError('Вкажи правильну дату й число від −10¹² до 10¹².');return;}
+    if(chart.points.some(p=>p.id!==editing&&(chart.xMode==='date'?p.date===date:p.x===xx))){setError(chart.xMode==='date'?'Цей день уже є. Відредагуй його в таблиці.':'Ця координата X вже є.');return;}
+    if(!editing&&chart.points.length>=2000){setError('Максимум 2000 точок у графіку.');return;}
+    const p={id:editing||Ue(),date,x:xx,value:v,note:note.trim()};patch({points:editing?chart.points.map(old=>old.id===editing?p:old):[...chart.points,p]});reset();
+  }
+  function changeMode(mode){if(mode===chart.xMode)return;const dates=new Set(chart.points.map(p=>p.date));if(mode==='date'&&dates.size!==chart.points.length){setError('Спершу прибери повторні дати в таблиці.');return;}patch({xMode:mode,points:mode==='number'?sorted.map((p,i)=>({...p,x:i+1})):chart.points});}
+  function example(){if(chart.points.length){setError('Приклад доступний для порожнього графіка.');return;}const start=graphToday();patch({points:[100,22,130].map((v,i)=>({id:Ue(),date:graphNext(start,i),x:i+1,value:v,note:['Старт','Спад','Зростання'][i]}))});setDate(graphNext(start,3));setX('4');}
+  return graphH(Ce.Fragment,null,graphH('div',{className:'eyebrow'},'ГРАФІК НА ДОШЦІ'),graphH('h2',null,'Редактор графіка'),graphH('p',{className:'muted'},'Кожна точка — окреме значення. 100 → 22 → 130: лінія спадає й знову росте. Зміни зберігаються автоматично.'),
+    field('Назва графіка',{value:node.text,maxLength:160,onChange:e=>Un(node.id,{text:e.target.value})}),
+    graphH('div',{className:'form-grid'},field('Назва осі X',{value:chart.xLabel,maxLength:80,onChange:e=>patch({xLabel:e.target.value})}),field('Назва осі Y',{value:chart.yLabel,maxLength:80,onChange:e=>patch({yLabel:e.target.value})})),
+    graphH('div',{className:'form-grid graph-display-settings'},graphH('label',{className:'field-label'},'Вісь X',graphH('select',{'aria-label':'Вісь X',value:chart.xMode,onChange:e=>changeMode(e.target.value)},graphH('option',{value:'date'},'Дні та дати'),graphH('option',{value:'number'},'Числа'))),select('Вигляд','style',[['line','Лінія'],['area','Заливка'],['bar','Стовпчики']])),
+    graphH('div',{className:'graph-editor-preview',style:{'--accent':Ze.find(c=>c.id===node.color)?.hex}},graphH(GraphPlot,{chart,onPoint:pid=>edit(chart.points.find(p=>p.id===pid))})),
+    graphH('div',{className:'graph-options'},graphH('label',{className:'toggle-row'},'Показувати числа біля точок',graphH('input',{type:'checkbox',checked:chart.showValues,onChange:e=>patch({showValues:e.target.checked})})),graphH('label',{className:'toggle-row'},'Починати шкалу Y від нуля',graphH('input',{type:'checkbox',checked:chart.zeroBase,onChange:e=>patch({zeroBase:e.target.checked})}))),
+    graphH('label',{className:'field-label'},'Колір'),graphH('div',{className:'swatches'},Ze.map(c=>graphH('button',{key:c.id,type:'button',title:c.name,'aria-label':c.name,'aria-pressed':node.color===c.id,className:node.color===c.id?'chosen':'',style:{'--swatch':c.hex},onClick:()=>Un(node.id,{color:c.id})},node.color===c.id&&graphH(T,{name:'check'})))),
+    graphH('details',{className:'graph-period'},graphH('summary',null,'Період на графіку'),graphH('div',{className:'form-grid'},field('Від дати',{type:'date',value:chart.from,max:chart.to||'9999-12-31',onChange:e=>patch({from:e.target.value})}),field('До дати',{type:'date',value:chart.to,min:chart.from||'0001-01-01',onChange:e=>patch({to:e.target.value})})),graphH(oe,{onClick:()=>patch({from:'',to:''}),children:'Показати всі дні'})),
+    graphH('div',{className:'menu-divider'}),graphH('h3',null,editing?'Редагувати точку':'Нова точка'),
+    graphH('form',{onSubmit:submit,className:'graph-point-form'},graphH('div',{className:'form-grid'},field('Дата',{type:'date',value:date,min:'0001-01-01',max:'9999-12-30',required:true,onChange:e=>setDate(e.target.value)}),field('Значення Y',{value,inputMode:'decimal',required:true,placeholder:'Наприклад, 100',onChange:e=>setValue(e.target.value)})),chart.xMode==='number'&&field('Координата X',{value:x,inputMode:'decimal',required:true,onChange:e=>setX(e.target.value)}),field('Текст при наведенні',{value:note,maxLength:500,placeholder:'Наприклад, перемога на турнірі',onChange:e=>setNote(e.target.value)}),error&&graphH('p',{className:'graph-error',role:'alert'},error),graphH('div',{className:'graph-form-actions'},graphH(oe,{type:'submit',icon:editing?'check':'plus',className:'primary',children:editing?'Зберегти точку':'Додати точку'}),editing&&graphH(oe,{onClick:reset,children:'Скасувати редагування'}),!chart.points.length&&graphH(oe,{onClick:example,children:'Приклад 100 → 22 → 130'}))),
+    graphH('div',{className:'graph-table-heading'},graphH('h3',null,'Точки · '+chart.points.length),chart.points.length>0&&graphH(oe,{icon:'export',onClick:()=>{const quote=s=>'"'+String(s).replaceAll('"','""')+'"';const csv=[['Дата','X',chart.yLabel,'Підказка'],...sorted.map(p=>[p.date,p.x,p.value,p.note])].map(row=>row.map(quote).join(';')).join('\r\n');su(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),uu(node.text)+'.csv');},children:'CSV'})),
+    graphH('div',{className:'graph-table-wrap'},graphH('table',{className:'graph-table'},graphH('thead',null,graphH('tr',null,graphH('th',null,'Дата'),chart.xMode==='number'&&graphH('th',null,'X'),graphH('th',null,'Y'),graphH('th',null,'Підказка'),graphH('th',null,'Дії'))),graphH('tbody',null,sorted.map(p=>graphH('tr',{key:p.id,className:editing===p.id?'graph-row-active':''},graphH('td',null,p.date),chart.xMode==='number'&&graphH('td',null,graphNumber(p.x)),graphH('td',null,graphNumber(p.value)),graphH('td',{className:'graph-note-cell',title:p.note},p.note||'—'),graphH('td',null,graphH('div',{className:'graph-row-actions'},graphH(b,{icon:'edit',label:'Редагувати точку '+p.date,onClick:()=>edit(p)}),graphH(b,{icon:'trash',label:'Видалити точку '+p.date,onClick:()=>{patch({points:chart.points.filter(q=>q.id!==p.id)});if(editing===p.id)reset();}})))))))),
+    graphH(oe,{icon:'check',className:'primary full graph-done',onClick:()=>{ae();requestAnimationFrame(()=>Zr(node.id));},children:'Готово'}));
+}
+function graphCanvas(ctx,node) {
+  const c=graphClean(node.chart),g=graphGeometry(c,node.w-36,Math.max(190,node.minH-165)),ox=node.x+18,oy=node.y+87;
+  ctx.save();ctx.translate(ox,oy);ctx.font='11px sans-serif';ctx.strokeStyle='#ffffff18';ctx.fillStyle='#aaa4b8';
+  for(let i=0;i<=4;i++){const v=g.lo+(g.hi-g.lo)*i/4,yy=g.y(v);ctx.beginPath();ctx.moveTo(g.left,yy);ctx.lineTo(g.right,yy);ctx.stroke();ctx.textAlign='right';ctx.fillText(graphNumber(v),g.left-8,yy+4);}
+  const color=Ze.find(z=>z.id===node.color)?.hex||'#a48aff';ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=2.5;
+  if(c.style!=='bar'&&g.points.length){ctx.beginPath();g.points.forEach((p,i)=>i?ctx.lineTo(p.px,p.py):ctx.moveTo(p.px,p.py));ctx.stroke();if(c.style==='area'){ctx.lineTo(g.points.at(-1).px,g.baseline);ctx.lineTo(g.points[0].px,g.baseline);ctx.closePath();ctx.globalAlpha=.13;ctx.fill();ctx.globalAlpha=1;}}
+  let bw=32;for(let i=1;i<g.points.length;i++)bw=Math.min(bw,(g.points[i].px-g.points[i-1].px)*.65);bw=Math.max(.2,bw);
+  g.points.forEach((p,i)=>{if(c.style==='bar')ctx.fillRect(p.px-bw/2,Math.min(p.py,g.baseline),bw,Math.max(1,Math.abs(p.py-g.baseline)));ctx.beginPath();ctx.arc(p.px,p.py,4,0,Math.PI*2);ctx.fill();ctx.textAlign='center';if(c.showValues)ctx.fillText(graphNumber(p.value),p.px,p.py-12);if(i%Math.max(1,Math.ceil(g.points.length/6))===0||i===g.points.length-1){ctx.fillStyle='#aaa4b8';ctx.fillText(c.xMode==='number'?graphNumber(p.x):graphDateLabel(p.date),p.px,g.bottom+18);ctx.fillStyle=color;}});
+  ctx.fillStyle='#bbb4ca';ctx.textAlign='center';ctx.fillText(c.xLabel,(g.left+g.right)/2,Math.max(190,node.minH-165)-6);ctx.translate(13,(g.top+g.bottom)/2);ctx.rotate(-Math.PI/2);ctx.fillText(c.yLabel,0,0);ctx.restore();
+}
+// Preserve the existing renderer for all ordinary blocks.
+Oe.chart={name:'Графік',icon:'chart'};
+const graphOriginalNode=Ym;
+Ym=Ne.memo(props=>graphH(props.n.type==='chart'?GraphNode:graphOriginalNode,props));
+

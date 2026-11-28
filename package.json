@@ -4,7 +4,9 @@
   "private": true,
   "description": "Browser-only whiteboard; Playwright is used only for UI regression tests.",
   "scripts": {
-    "test": "node --test tests/*.test.cjs",
+    "build": "node scripts/build.cjs",
+    "check:build": "node scripts/build.cjs --check",
+    "test": "npm run check:build && node --test tests/*.test.cjs",
     "test:ui": "node --test tests/ui.test.cjs"
   },
   "devDependencies": {

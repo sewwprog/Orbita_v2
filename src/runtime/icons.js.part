@@ -1,0 +1,46 @@
+/* Flaticon Uicons: optional, asynchronously loaded enhancement. Original SVGs
+   remain available offline, for local HTML, and for missing or blocked glyphs. */
+const orbitIconNames={"chart":"chart-line-up","heart":"heart","flag":"flag","plus":"plus","arrow":"arrow-right","back":"angle-left","close":"cross","more":"menu-dots","search":"search","grid":"apps","note":"document","check":"check","spark":"sparkles","target":"bullseye","question":"interrogation","bell":"bell","bug":"bug","select":"cursor","hand":"hand","connect":"link-alt","undo":"undo","redo":"redo","layout":"sitemap","export":"upload","import":"download","trash":"trash","copy":"copy","edit":"pencil","palette":"palette","group":"object-group","fit":"expand","minus":"minus","map":"map","lock":"lock","clock":"clock","chevron":"angle-down","image":"picture","text":"text","done":"check-circle","sort":"sort-amount-down","paste":"clipboard","keyboard":"keyboard"};
+let orbitIconGlyphs=Object.freeze({});
+const orbitIconListeners=new Set();
+const orbitIconSubscribe=listener=>{orbitIconListeners.add(listener);return()=>orbitIconListeners.delete(listener)};
+const orbitIconSnapshot=()=>orbitIconGlyphs;
+function orbitLoadUicons(){
+  if(!document.fonts||!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+  const link=document.createElement("link");
+  link.rel="stylesheet";
+  link.href="https://cdn-uicons.flaticon.com/4.0.0/uicons-regular-rounded/css/uicons-regular-rounded.css";
+  link.referrerPolicy="no-referrer";
+  link.onload=async()=>{
+    const probe=document.createElement("i");
+    probe.setAttribute("aria-hidden","true");
+    probe.style.cssText="position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;";
+    document.body.appendChild(probe);
+    try{
+      const glyphs={};
+      let family="";
+      for(const [key,name] of Object.entries(orbitIconNames)){
+        probe.className="fi fi-rr-"+name;
+        const style=getComputedStyle(probe,"::before");
+        const content=style.content;
+        if(!content||content==="none"||content==="normal")continue;
+        const char=content.slice(1,-1);
+        if([...char].length!==1||!(/[\uE000-\uF8FF]/u.test(char)))continue;
+        const font=style.fontFamily;
+        if(!font.toLowerCase().includes("uicons"))continue;
+        family=font;
+        glyphs[key]=char;
+      }
+      if(!family||!Object.keys(glyphs).length)return;
+      const faces=await document.fonts.load("20px "+family,Object.values(glyphs).join(""));
+      if(!faces.length||!faces.every(face=>face.status==="loaded"))return;
+      orbitIconGlyphs=Object.freeze(Object.fromEntries(Object.entries(glyphs).map(([key,char])=>[key,{char,family}])));
+      orbitIconListeners.forEach(listener=>listener());
+    }catch(error){/* The embedded SVGs are intentionally the default. */}
+    finally{probe.remove();}
+  };
+  link.onerror=()=>link.remove();
+  document.head.appendChild(link);
+}
+if(document.readyState==="complete")orbitLoadUicons();
+else window.addEventListener("load",orbitLoadUicons,{once:true});
