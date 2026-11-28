@@ -502,3 +502,14 @@ test('the standalone local HTML still opens', { timeout: 15000 }, async t => {
   assert.equal(await page.locator('.node').count(), 1);
   assert.deepEqual(errors, []);
 });
+
+// The original SVG icons are always usable when the external stylesheet fails.
+test("icons fall back to embedded SVG when the Flaticon CDN is blocked", { timeout: 15000 }, async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.route("https://cdn-uicons.flaticon.com/**", route => route.abort());
+  await page.goto(appUrl);
+  await page.locator(".dash-header").waitFor();
+  assert.ok(await page.locator(".dash-header svg path, .dash-header svg rect").count());
+  assert.equal(await page.locator(".orbit-icon-credit a").getAttribute("href"), "https://www.flaticon.com/uicons");
+});
