@@ -118,6 +118,13 @@ for (const viewport of viewports) {
   test(`dashboard and board controls remain usable: ${viewport.name}`, { timeout: 30000 }, async t => {
     const { page, errors } = await openPage(t, viewport, viewport.mobile);
     const card = await box(page.locator('.board-card').first(), 'board card');
+    assert.ok(Math.abs(card.width - card.height) <= 2, 'dashboard board cards are square');
+    const create = await box(page.locator('.create-card'), 'create card');
+    assert.ok(Math.abs(create.width - create.height) <= 2, 'create card is square');
+    assert.ok(Math.abs(create.width - card.width) <= 2, 'both tile types have the same width');
+    if (viewport.width <= 700) {
+      assert.ok(Math.abs(create.y - card.y) <= 2, 'phone dashboard uses two columns');
+    }
     const menu = page.locator('.board-card .card-menu').first();
     const menuBox = await box(menu, 'board card menu');
     assert.ok(menuBox.x >= card.x && menuBox.x + menuBox.width <= card.x + card.width &&
