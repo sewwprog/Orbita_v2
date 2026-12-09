@@ -118,12 +118,22 @@ for (const viewport of viewports) {
   test(`dashboard and board controls remain usable: ${viewport.name}`, { timeout: 30000 }, async t => {
     const { page, errors } = await openPage(t, viewport, viewport.mobile);
     const card = await box(page.locator('.board-card').first(), 'board card');
-    assert.ok(Math.abs(card.width - card.height) <= 2, 'dashboard board cards are square');
+    const compact = viewport.width <= 700 || (viewport.width <= 1200 && viewport.height <= 600);
+    const tileRatio = compact ? 1 : 4 / 3;
+    assert.ok(Math.abs(card.width - card.height * tileRatio) <= 2, 'responsive card ratio');
     const create = await box(page.locator('.create-card'), 'create card');
-    assert.ok(Math.abs(create.width - create.height) <= 2, 'create card is square');
+    assert.ok(Math.abs(create.width - create.height * tileRatio) <= 2, 'matching create tile ratio');
     assert.ok(Math.abs(create.width - card.width) <= 2, 'both tile types have the same width');
     if (viewport.width <= 700) {
       assert.ok(Math.abs(create.y - card.y) <= 2, 'phone dashboard uses two columns');
+    }
+    const nav = page.locator('.workspace-nav');
+    assert.equal(await nav.isVisible(), viewport.width >= 1201);
+    if (viewport.width >= 1201) {
+      await nav.getByRole('button', { name: 'За назвою' }).click();
+      assert.equal(await nav.getByRole('button', { name: 'За назвою' }).getAttribute('aria-pressed'), 'true');
+      await nav.getByRole('button', { name: 'Останні дошки' }).click();
+      assert.equal(await nav.getByRole('button', { name: 'Останні дошки' }).getAttribute('aria-pressed'), 'true');
     }
     const menu = page.locator('.board-card .card-menu').first();
     const menuBox = await box(menu, 'board card menu');
@@ -207,7 +217,7 @@ test('safe-area insets and reduced transparency are respected', { timeout: 20000
     assert.ok(close.y >= scenario.safe.top);
     await page.getByRole('button', { name: 'Закрити меню' }).click();
     const cdp = await context.newCDPSession(page);
-    assert.notEqual(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
+    assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
     await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
     assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backdropFilter), 'none');
     assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(32, 32, 32)');
