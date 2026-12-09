@@ -11,7 +11,7 @@ const html = template.replace(/@@ORBIT:([^@]+)@@/g, (_, file) => {
   used.add(file);
   return fs.readFileSync(path.join(root, file), 'utf8');
 });
-if (html.includes('@@ORBIT:') || used.size !== 13) throw new Error('Incomplete source assembly');
+if (html.includes('@@ORBIT:') || used.size !== 15) throw new Error('Incomplete source assembly');
 // Parse the complete scripts, not the individual legacy shared-scope fragments.
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>/g)];
 const main = scripts[0];

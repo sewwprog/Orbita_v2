@@ -565,3 +565,34 @@ test('Orbit motion is finite, respects reduced motion and does not animate board
   await page.emulateMedia({ reducedMotion: 'reduce' });
   assert.equal(await page.locator('.main-toolbar').evaluate(el => getComputedStyle(el).animationName), 'none');
 });
+
+
+test('AI generates an editable diagram with explicit preview and one-step undo', { timeout: 30000 }, async t => {
+  const {page,context,errors}=await openPage(t,{width:1440,height:900});
+  await createBoard(page,'AI test');
+  await page.getByRole('button',{name:'AI',exact:true}).click();
+  const endpoint=new URL('v1/chat/completions',appUrl).href;
+  let requests=0;
+  await page.route(endpoint,async route=>{
+    requests++;
+    assert.equal(route.request().headers().authorization,'Bearer fake-test-key');
+    const body=route.request().postDataJSON();
+    assert.equal(body.model,'test-model');
+    assert.equal(body.messages[1].content,'Схема сайту');
+    await route.fulfill({json:{choices:[{message:{content:JSON.stringify({nodes:[{id:'a',text:'Клієнт',type:'note'},{id:'b',text:'Сервер',type:'task'}],edges:[{from:'a',to:'b'}]})}}]}});
+  });
+  await page.getByLabel('URL API').fill(endpoint);
+  await page.getByLabel('Модель').fill('test-model');
+  await page.getByLabel('API-ключ (якщо потрібен)').fill('fake-test-key');
+  await page.getByLabel('Що побудувати?').fill('Схема сайту');
+  await page.getByRole('button',{name:'Згенерувати схему'}).click();
+  await page.getByRole('heading',{name:'Попередній перегляд'}).waitFor();
+  assert.equal(await page.locator('.node').count(),0);
+  await page.getByRole('button',{name:'Додати на дошку'}).click();
+  assert.equal(await page.locator('.node').count(),2);
+  assert.equal(requests,1);
+  await page.getByRole('button',{name:'Скасувати дію',exact:true}).click();
+  assert.equal(await page.locator('.node').count(),0);
+  assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes('fake-test-key'));
+  assert.deepEqual(errors,[]);
+});
