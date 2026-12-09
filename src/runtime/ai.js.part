@@ -1,0 +1,132 @@
+
+/* Orbit AI: user-supplied OpenAI-compatible endpoint, session-only credentials. */
+let orbitAiSession={endpoint:"",model:"",key:""};
+function orbitAiEndpoint(value){
+  let url;
+  try{url=new URL(value.trim())}catch{throw Error("Вкажіть повну URL-адресу API.")}
+  const local=["localhost","127.0.0.1","[::1]"].includes(url.hostname);
+  if((url.protocol!=="https:"&&!(local&&url.protocol==="http:"))||url.username||url.password||url.search||url.hash)
+    throw Error("Потрібен HTTPS endpoint (HTTP дозволено лише для localhost), без пароля чи параметрів у URL.");
+  url.pathname=url.pathname.replace(/\/+$/,"");
+  if(!url.pathname.endsWith("/chat/completions"))url.pathname+="/chat/completions";
+  return url.href;
+}
+function orbitAiParse(raw){
+  if(typeof raw!=="string"||raw.length>50000)throw Error("Некоректна або завелика відповідь моделі.");
+  let json;
+  try{json=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,""))}catch{throw Error("Модель не повернула коректний JSON. Спробуйте іншу модель або коротший запит.")}
+  if(!json||!Array.isArray(json.nodes)||!Array.isArray(json.edges)||json.nodes.length<1||json.nodes.length>24||json.edges.length>60)
+    throw Error("Схема має містити 1–24 блоки та до 60 зв’язків.");
+  const ids=new Set(),types=["note","idea","task","goal","question"],colors=["gray","blue","green","amber","rose","violet"];
+  const nodes=json.nodes.map(n=>{
+    if(!n||typeof n.id!=="string"||!/^[A-Za-z0-9_-]{1,40}$/.test(n.id)||ids.has(n.id)||typeof n.text!=="string"||!n.text.trim()||n.text.length>280)throw Error("Некоректний блок у відповіді AI.");
+    ids.add(n.id);
+    return {id:n.id,text:n.text.trim(),type:types.includes(n.type)?n.type:"note",color:colors.includes(n.color)?n.color:"gray"};
+  });
+  const seen=new Set(),edges=[];
+  for(const e of json.edges){
+    if(!e||!ids.has(e.from)||!ids.has(e.to)||e.from===e.to)throw Error("Некоректний зв’язок у відповіді AI.");
+    const key=e.from+"|"+e.to;
+    if(!seen.has(key)){seen.add(key);edges.push({from:e.from,to:e.to})}
+  }
+  return {nodes,edges};
+}
+function orbitAiLayout(graph){
+  const incoming=new Map(graph.nodes.map(n=>[n.id,0])),out=new Map(),levels=new Map();
+  for(const e of graph.edges){incoming.set(e.to,incoming.get(e.to)+1);out.set(e.from,[...(out.get(e.from)||[]),e.to])}
+  const roots=graph.nodes.filter(n=>incoming.get(n.id)===0).map(n=>n.id);
+  const walk=root=>{const q=[root];levels.set(root,0);for(let i=0;i<q.length;i++){for(const next of out.get(q[i])||[]){if(!levels.has(next)){levels.set(next,levels.get(q[i])+1);q.push(next)}}}};
+  for(const root of roots)if(!levels.has(root))walk(root);
+  for(const n of graph.nodes)if(!levels.has(n.id))walk(n.id);
+  const buckets=new Map();
+  for(const n of graph.nodes){const k=levels.get(n.id);buckets.set(k,[...(buckets.get(k)||[]),n])}
+  let y=0;const placed=[];
+  for(const [,group] of [...buckets].sort((a,b)=>a[0]-b[0])){
+    for(let i=0;i<group.length;i+=4){
+      const row=group.slice(i,i+4);
+      row.forEach((n,j)=>placed.push({...n,x:j*340-(row.length-1)*170,y}));
+      y+=360;
+    }
+  }
+  return placed;
+}
+function orbitAiInsert(graph,boardId){
+  const board=D();if(!board||board.id!==boardId)throw Error("Відкрийте початкову дошку.");
+  if(board.nodes.length+graph.nodes.length>10000||board.edges.length+graph.edges.length>30000)throw Error("На дошці забагато блоків або зв’язків.");
+  const placed=orbitAiLayout(graph),bounds=sn(board.nodes),left=Math.min(...placed.map(n=>n.x));
+  const x0=board.nodes.length?bounds.x+bounds.w+220-left:-left;
+  const y0=board.nodes.length?bounds.y:0;
+  const ids=new Map();
+  const nodes=placed.map(n=>{const node=Nl(n.x+x0,n.y+y0,n.type,n.text);node.color=n.color;node.w=280;node.minH=155;node.h=300;ids.set(n.id,node.id);return node});
+  const edges=graph.edges.map(e=>({id:Ue(),from:ids.get(e.from),to:ids.get(e.to),style:"arrow"}));
+  Ee(b=>({...b,nodes:[...b.nodes,...nodes],edges:[...b.edges,...edges]}));
+  m.selected=[];m.editing=null;m.edgeId=null;m.tool="select";m.connectFrom=null;m.multi=false;m.sheet=null;
+  const box=sn(nodes),viewport=Qn(),z=it(Math.min((viewport.width-80)/(box.w+40),(viewport.height-160)/(box.h+40)),.1,1);
+  Xr();Je({x:(viewport.width-box.w*z)/2-box.x*z,y:Math.max(20,(viewport.height-110-box.h*z)/2)-box.y*z,z});
+  J("AI: додано "+nodes.length+" блоків");
+}
+const orbitAiH=Ce.createElement;
+function OrbitAiEditor({boardId}){
+  const [endpoint,setEndpoint]=Ce.useState(orbitAiSession.endpoint||"");
+  const [model,setModel]=Ce.useState(orbitAiSession.model||"");
+  const [key,setKey]=Ce.useState(orbitAiSession.key||"");
+  const [prompt,setPrompt]=Ce.useState("");
+  const [preview,setPreview]=Ce.useState(null);
+  const [busy,setBusy]=Ce.useState(false);
+  const [error,setError]=Ce.useState("");
+  const [showKey,setShowKey]=Ce.useState(false);
+  const controller=Ce.useRef(null);
+  Ce.useEffect(()=>()=>{controller.current?.abort()},[]);
+  const clear=()=>{orbitAiSession={endpoint:"",model:"",key:""};setEndpoint("");setModel("");setKey("");setPreview(null);setError("")};
+  const generate=async ev=>{
+    ev.preventDefault();if(controller.current)return;
+    setError("");setPreview(null);
+    let url;
+    try{url=orbitAiEndpoint(endpoint);if(!model.trim()||!prompt.trim())throw Error("Вкажіть модель і опис схеми.");if(model.length>200||prompt.length>6000||key.length>2000)throw Error("Перевищено ліміт довжини поля.")}catch(e){setError(e.message);return}
+    orbitAiSession={endpoint,model,key};
+    const abort=new AbortController();controller.current=abort;setBusy(true);
+    const timer=setTimeout(()=>abort.abort(),60000);
+    try{
+      const headers={"Content-Type":"application/json"};
+      if(key.trim())headers.Authorization="Bearer "+key.trim();
+      const result=await fetch(url,{method:"POST",headers,signal:abort.signal,credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer",body:JSON.stringify({model:model.trim(),messages:[
+        {role:"system",content:'Create an editable diagram in the language of the user. Return only JSON: {"nodes":[{"id":"n1","text":"short label","type":"note","color":"gray"}],"edges":[{"from":"n1","to":"n2"}]}. Use 1–24 nodes, up to 60 edges; unique ASCII ids, at most 280 characters per label, types note/idea/task/goal/question, colors gray/blue/green/amber/rose/violet. All edges must reference existing ids. No code, HTML or markdown. Make labels concise.'},
+        {role:"user",content:prompt.trim()}
+      ],max_tokens:3500})});
+      if(!result.ok)throw Error(result.status===401||result.status===403?"API відхилив ключ або доступ.":result.status===429?"Ліміт запитів або кредитів вичерпано.":"API повернув HTTP "+result.status+".");
+      const body=await result.json();
+      if(abort.signal.aborted)return;
+      setPreview(orbitAiParse(body?.choices?.[0]?.message?.content));
+    }catch(e){
+      if(abort.signal.aborted)setError("Запит скасовано або минув час очікування.");
+      else setError(e instanceof TypeError?"Не вдалося підключитися. Перевірте URL, інтернет і дозвіл CORS у провайдера.":e.message||"Помилка генерації.");
+    }finally{clearTimeout(timer);if(controller.current===abort){controller.current=null;setBusy(false)}}
+  };
+  const h=orbitAiH;
+  const field=(label,value,set,props={})=>h("label",{className:"field-label"},label,h("input",{value,onChange:e=>{set(e.target.value);setPreview(null)},disabled:busy,...props}));
+  return h("section",{className:"ai-panel"},
+    h("div",{className:"sheet-emblem"},h(T,{name:"spark",size:25})),
+    h("h2",null,"Orbit AI"),
+    h("p",{className:"muted"},"Створюйте редаговані схеми, карти думок і плани за текстовим описом."),
+    h("form",{onSubmit:generate},
+      h("div",{className:"ai-connection"},
+        h("h3",null,"Підключення API"),
+        field("URL API",endpoint,setEndpoint,{type:"url",placeholder:"https://provider.example/v1",required:true,maxLength:500}),
+        field("Модель",model,setModel,{placeholder:"ID моделі від провайдера",required:true,maxLength:200}),
+        field("API-ключ (якщо потрібен)",key,setKey,{type:showKey?"text":"password",autoComplete:"off",placeholder:"Вставте ключ",maxLength:2000}),
+        h("div",{className:"ai-row"},h("button",{type:"button",className:"btn",onClick:()=>setShowKey(!showKey),disabled:busy},showKey?"Приховати":"Показати ключ"),h("button",{type:"button",className:"btn",onClick:clear,disabled:busy},"Очистити")),
+        h("p",{className:"ai-hint"},"Ключ зберігається лише в пам’яті вкладки до перезавантаження. Запит і ключ надсилаються безпосередньо на вказаний API. Використовуйте лише довірений endpoint та обмежений ключ; провайдер може стягувати плату. Потрібна підтримка CORS.")
+      ),
+      h("label",{className:"field-label"},"Що побудувати?",h("textarea",{value:prompt,onChange:e=>{setPrompt(e.target.value);setPreview(null)},placeholder:"Наприклад: схема роботи сайту — клієнт, сервер, база даних",rows:4,maxLength:6000,required:true,disabled:busy})),
+      h("p",{className:"ai-hint"},"Вміст поточної дошки не надсилається. AI може помилятися — перевірте схему перед додаванням."),
+      h("div",{className:"ai-row"},h("button",{type:"submit",className:"btn primary",disabled:busy},h(T,{name:"spark",size:18}),busy?"Генеруємо…":"Згенерувати схему"),busy&&h("button",{type:"button",className:"btn",onClick:()=>controller.current?.abort()},"Скасувати"))
+    ),
+    error&&h("p",{className:"ai-error",role:"alert"},error),
+    preview&&h("div",{className:"ai-preview","aria-live":"polite"},
+      h("h3",null,"Попередній перегляд"),
+      h("p",{className:"muted"},preview.nodes.length+" блоків · "+preview.edges.length+" зв’язків"),
+      h("ol",null,preview.nodes.map(n=>h("li",{key:n.id},n.text))),
+      h("button",{type:"button",className:"btn primary full",onClick:()=>{try{orbitAiInsert(preview,boardId)}catch(e){setError(e.message)}}},"Додати на дошку")
+    )
+  );
+}

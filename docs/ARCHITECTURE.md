@@ -39,3 +39,7 @@ Commit both the edited source and generated index.html. CI checks reproducibilit
 ## Next steps
 
 Separate the board data model and storage from UI into independently testable modules, add multi-tab conflict detection and benchmark large boards. Keep local HTML and offline PWA compatibility.
+
+## AI integration
+
+`src/runtime/ai.js.part` handles direct OpenAI-compatible chat completions, strict graph validation, bounded layout and atomic undoable board insertion. `src/styles/ai.css` styles its dialog. Credentials are kept in tab memory only. No board content is sent. Remote providers must support browser CORS; localhost is allowed over HTTP. No server proxy is included.
