@@ -586,7 +586,9 @@ test('AI generates an editable diagram with explicit preview and one-step undo',
   await page.getByLabel('API-ключ (якщо потрібен)').fill('fake-test-key');
   await page.getByLabel('Що побудувати?').fill('Схема сайту');
   await page.getByRole('button',{name:'Згенерувати схему'}).click();
-  await page.getByRole('heading',{name:'Попередній перегляд'}).waitFor();
+  await page.locator('.ai-diagram').waitFor();
+  assert.equal(await page.locator('.ai-diagram g').count(),2);
+  assert.equal(await page.locator('.ai-connection-toggle').getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('.node').count(),0);
   await page.getByRole('button',{name:'Додати на дошку'}).click();
   assert.equal(await page.locator('.node').count(),2);

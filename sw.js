@@ -2,7 +2,7 @@
 
 // Change this version whenever the deployed app shell changes.
 const CACHE_PREFIX = `orbit-shell:${self.registration.scope}:`;
-const CACHE_NAME = `${CACHE_PREFIX}v10-orbit-ai`;
+const CACHE_NAME = `${CACHE_PREFIX}v11-orbit-ai-studio`;
 const SCOPE = new URL(self.registration.scope);
 const APP_SHELL = new URL('index.html', SCOPE).href;
 const SHELL_URLS = [

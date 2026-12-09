@@ -971,23 +971,68 @@ body { font-size:14px; }
 }
 
 </style><style id="orbit-ai">
-.ai-panel { display:flex; flex-direction:column; gap:8px; }
-.ai-panel .sheet-emblem { margin-bottom:6px; }
-.ai-panel .muted { margin:0 0 8px; }
-.ai-panel h3 { font-size:15px; font-weight:600; }
-.ai-panel .field-label { margin:12px 0; }
-.ai-panel textarea { width:100%; min-height:100px; padding:12px; resize:vertical; font:inherit; color:var(--text); border:1px solid var(--border); background:var(--bg); border-radius:8px; }
-.ai-connection,.ai-preview { padding:14px; border:1px solid var(--border); border-radius:10px; background:var(--bg); }
+/* Orbit AI Studio: responsive two-pane workspace using the shared Orbit theme. */
+.sheet.ai-sheet { width:1040px; max-width:100%; padding:24px; }
+.ai-sheet .sheet-content { padding-right:0; }
+.ai-panel { display:flex; flex-direction:column; gap:24px; min-width:0; }
+.ai-top { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-right:48px; }
+.ai-brand { display:flex; align-items:center; gap:12px; min-width:0; }
+.ai-brand-icon { display:grid; place-items:center; width:46px; height:46px; border-radius:10px; background:var(--surface-raised); border:1px solid var(--border); flex:none; color:var(--text); }
+.ai-brand h2 { margin:0; font-size:23px; line-height:1.25; letter-spacing:-.5px; }
+.ai-brand p { color:var(--muted); font-size:13px; margin-top:3px; }
+.ai-local-label { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; white-space:nowrap; }
+.ai-workspace { display:grid; grid-template-columns:minmax(0, .95fr) minmax(0,1.15fr); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.ai-compose,.ai-result { min-width:0; padding:20px; display:flex; flex-direction:column; gap:12px; }
+.ai-compose { background:var(--panel); }
+.ai-result { background:var(--bg); border-left:1px solid var(--border); }
+.ai-section-heading { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.ai-step { color:var(--muted); border:1px solid var(--border); border-radius:6px; padding:3px 6px; font-size:11px; font-variant-numeric:tabular-nums; }
+.ai-panel h3 { font-size:15px; font-weight:600; margin:0; }
+.ai-panel .field-label { margin:8px 0; font-size:14px; }
+.ai-panel .ai-prompt-label { margin:4px 0 0; display:flex; flex-direction:column; gap:8px; }
+.ai-panel textarea { width:100%; min-height:132px; padding:12px; resize:vertical; font:inherit; line-height:1.55; color:var(--text); border:1px solid var(--border); background:var(--bg); border-radius:8px; }
+.ai-character-count { font-size:12px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+.ai-template-list { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px; }
+.ai-template { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); border-radius:7px; min-height:36px; padding:6px 9px; color:var(--muted); font-size:12px; }
+.ai-template:hover:not(:disabled) { color:var(--text); background:var(--surface-hover); }
+.ai-connection { border:1px solid var(--border); border-radius:9px; background:var(--bg); }
+.ai-connection-toggle { display:flex; width:100%; justify-content:space-between; align-items:center; gap:8px; padding:12px; min-height:46px; text-align:left; font-size:14px; }
+.ai-connection-toggle>span { display:flex; align-items:center; gap:7px; min-width:0; }
+.ai-config-state { color:var(--muted); font-size:11px; text-align:right; }
+.ai-connection-fields { padding:4px 12px 12px; border-top:1px solid var(--border); }
 .ai-row { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
-.ai-hint { font-size:12px; line-height:1.6; color:var(--muted); overflow-wrap:anywhere; }
-.ai-preview ol { padding:0 0 0 24px; max-height:180px; overflow:auto; list-style:decimal; margin:12px 0; }
-.ai-preview li { margin:6px 0; overflow-wrap:anywhere; font-size:14px; }
-.ai-error { color:#f38fad; font-size:14px; padding:10px 0; overflow-wrap:anywhere; }
-.sheet.ai-sheet { width:600px; }
+.ai-generate-row { margin:0; }
+.ai-generate-row .primary { flex:1; min-height:46px; }
+.ai-hint { color:var(--muted); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.ai-hint svg { display:inline-block; vertical-align:-2px; }
+.ai-empty { display:flex; flex:1; min-height:280px; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; border:1px dashed var(--border); border-radius:9px; padding:24px; background:radial-gradient(#ffffff12 .8px,transparent 0) 0 0/16px 16px,var(--bg); }
+.ai-empty-graphic { display:grid; place-items:center; width:78px; height:78px; background:var(--surface-raised); border:1px solid var(--border); border-radius:18px; color:var(--muted); }
+.ai-empty strong { font-size:16px; font-weight:600; }
+.ai-empty p { color:var(--muted); font-size:13px; line-height:1.6; max-width:260px; }
+.ai-result-count { font-size:12px; color:var(--muted); margin-left:auto; }
+.ai-preview { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.ai-diagram-scroll { display:block; min-height:160px; max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:9px; background:radial-gradient(#ffffff18 .8px,transparent 0) 0 0/16px 16px,#101113; }
+.ai-diagram { display:block; margin:auto; max-width:none; flex:none; }
+.ai-node-details { border:1px solid var(--border); padding:10px 12px; border-radius:8px; font-size:13px; color:var(--muted); }
+.ai-node-details summary { cursor:pointer; color:var(--text); }
+.ai-node-details ol { padding:0 0 0 22px; max-height:180px; overflow:auto; list-style:decimal; margin:10px 0 0; }
+.ai-node-details li { margin:6px 0; overflow-wrap:anywhere; }
+.ai-error { color:#f38fad; border:1px solid #743d4c; border-radius:8px; padding:10px; background:#2b1b22; font-size:14px; overflow-wrap:anywhere; }
+.editor .ai-header-action { gap:7px; background:var(--surface-raised); border-color:var(--border); }
+@media(max-width:800px) {
+  .ai-workspace { grid-template-columns:1fr; }
+  .ai-result { border-left:0; border-top:1px solid var(--border); }
+  .ai-empty { min-height:180px; }
+  .ai-compose,.ai-result { padding:14px; }
+  .ai-local-label { display:none; }
+  .ai-panel { gap:16px; }
+}
 @media(max-width:700px),(max-width:1200px) and (max-height:600px) {
   .editor .ai-header-action { display:none; }
-  .sheet.ai-sheet { width:100%; }
+  .sheet.ai-sheet { width:100%; padding:24px 12px 14px; }
   .ai-panel textarea { font-size:16px; }
+  .ai-template { min-height:44px; }
+  .ai-diagram-scroll { max-height:300px; }
 }
 </style></head><body><div id="root"></div><noscript>Для роботи Orbit увімкніть JavaScript у браузері.</noscript><script>"use strict";(()=>{var vf=Object.create;var fu=Object.defineProperty;var gf=Object.getOwnPropertyDescriptor;var yf=Object.getOwnPropertyNames;var wf=Object.getPrototypeOf,kf=Object.prototype.hasOwnProperty;var at=(e,t)=>()=>(t||e((t={exports:{}}).exports,t),t.exports);var xf=(e,t,n,r)=>{if(t&&typeof t=="object"||typeof t=="function")for(let o of yf(t))!kf.call(e,o)&&o!==n&&fu(e,o,{get:()=>t[o],enumerable:!(r=gf(t,o))||r.enumerable});return e};var ct=(e,t,n)=>(n=e!=null?vf(wf(e)):{},xf(t||!e||!e.__esModule?fu(n,"default",{value:e,enumerable:!0}):n,e));var Eu=at(O=>{"use strict";/**
  * @license React
@@ -1285,6 +1330,43 @@ function orbitAiInsert(graph,boardId){
   J("AI: додано "+nodes.length+" блоків");
 }
 const orbitAiH=Ce.createElement;
+function OrbitAiPreview({graph}){
+  const h=orbitAiH,placed=orbitAiLayout(graph).map(n=>({...n,x:n.x*0.56,y:n.y/3}));
+  const byId=new Map(placed.map(n=>[n.id,n])),w=156,height=78,pad=24;
+  const left=Math.min(...placed.map(n=>n.x))-pad,top=Math.min(...placed.map(n=>n.y))-pad;
+  const width=Math.max(...placed.map(n=>n.x+w))-left+pad,fullHeight=Math.max(...placed.map(n=>n.y+height))-top+pad;
+  const colors={gray:"#a4adbf",blue:"#72b1ff",green:"#63d6b0",amber:"#edc576",rose:"#f38fad",violet:"#a48aff"};
+  function wrap(text){
+    const parts=text.replace(/\s+/g," ").match(/.{1,24}(?:\s|$)|.{1,24}/g)||[];
+    const lines=parts.slice(0,3).map(s=>s.trim());
+    if(parts.length>3)lines[2]=lines[2].slice(0,22)+"…";
+    return lines;
+  }
+  const markerId="orbit-ai-arrow";
+  return h("div",{className:"ai-diagram-scroll",tabIndex:0,"aria-label":"Прокручуване прев’ю схеми"},
+    h("svg",{viewBox:[left,top,width,fullHeight].join(" "),width:Math.max(240,width),height:fullHeight,role:"img","aria-label":"Схема: "+graph.nodes.length+" блоків, "+graph.edges.length+" зв’язків",className:"ai-diagram"},
+      h("defs",null,h("marker",{id:markerId,viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:6,markerHeight:6,orient:"auto-start-reverse"},h("path",{d:"M0 0L10 5L0 10",fill:"none",stroke:"#8c909b",strokeWidth:1.5}))),
+      graph.edges.map((e,i)=>{
+        const a=byId.get(e.from),b=byId.get(e.to);
+        const horizontal=a.y===b.y;
+        const x1=horizontal?(a.x<b.x?a.x+w:a.x):a.x+w/2;
+        const x2=horizontal?(a.x<b.x?b.x:b.x+w):b.x+w/2;
+        const y1=horizontal?a.y+height/2:(a.y<b.y?a.y+height:a.y);
+        const y2=horizontal?b.y+height/2:(a.y<b.y?b.y:b.y+height);
+        const mid=(y1+y2)/2;
+        return h("path",{key:i,d:horizontal?"M"+x1+" "+y1+" L"+x2+" "+y2:"M"+x1+" "+y1+" C"+x1+" "+mid+" "+x2+" "+mid+" "+x2+" "+y2,fill:"none",stroke:"#737783",strokeWidth:1.5,markerEnd:"url(#"+markerId+")"});
+      }),
+      placed.map(n=>h("g",{key:n.id,transform:"translate("+n.x+" "+n.y+")"},
+        h("rect",{width:w,height,rx:8,fill:"#1d2025",stroke:"#40444d"}),
+        h("rect",{x:0,y:8,width:3,height:height-16,rx:1.5,fill:colors[n.color]}),
+        h("circle",{cx:13,cy:14,r:3,fill:colors[n.color]}),
+        h("text",{x:23,y:18,fill:"#b1b6c0",fontSize:10},Oe[n.type]?.name||"Нотатка"),
+        h("title",null,n.text),
+        h("text",{x:12,y:36,fill:"#f1f2f4",fontSize:11},wrap(n.text).map((s,i)=>h("tspan",{key:i,x:12,dy:i?14:0},s)))
+      ))
+    )
+  );
+}
 function OrbitAiEditor({boardId}){
   const [endpoint,setEndpoint]=Ce.useState(orbitAiSession.endpoint||"");
   const [model,setModel]=Ce.useState(orbitAiSession.model||"");
@@ -1294,9 +1376,10 @@ function OrbitAiEditor({boardId}){
   const [busy,setBusy]=Ce.useState(false);
   const [error,setError]=Ce.useState("");
   const [showKey,setShowKey]=Ce.useState(false);
+  const [settings,setSettings]=Ce.useState(!orbitAiSession.endpoint||!orbitAiSession.model);
   const controller=Ce.useRef(null);
   Ce.useEffect(()=>()=>{controller.current?.abort()},[]);
-  const clear=()=>{orbitAiSession={endpoint:"",model:"",key:""};setEndpoint("");setModel("");setKey("");setPreview(null);setError("")};
+  const clear=()=>{orbitAiSession={endpoint:"",model:"",key:""};setEndpoint("");setModel("");setKey("");setPreview(null);setError("");setSettings(true)};
   const generate=async ev=>{
     ev.preventDefault();if(controller.current)return;
     setError("");setPreview(null);
@@ -1315,7 +1398,7 @@ function OrbitAiEditor({boardId}){
       if(!result.ok)throw Error(result.status===401||result.status===403?"API відхилив ключ або доступ.":result.status===429?"Ліміт запитів або кредитів вичерпано.":"API повернув HTTP "+result.status+".");
       const body=await result.json();
       if(abort.signal.aborted)return;
-      setPreview(orbitAiParse(body?.choices?.[0]?.message?.content));
+      setPreview(orbitAiParse(body?.choices?.[0]?.message?.content));setSettings(false);
     }catch(e){
       if(abort.signal.aborted)setError("Запит скасовано або минув час очікування.");
       else setError(e instanceof TypeError?"Не вдалося підключитися. Перевірте URL, інтернет і дозвіл CORS у провайдера.":e.message||"Помилка генерації.");
@@ -1323,29 +1406,54 @@ function OrbitAiEditor({boardId}){
   };
   const h=orbitAiH;
   const field=(label,value,set,props={})=>h("label",{className:"field-label"},label,h("input",{value,onChange:e=>{set(e.target.value);setPreview(null)},disabled:busy,...props}));
+  const templates=[
+    ["layout","Архітектура сайту","Створи схему архітектури вебсайту: користувач, frontend, backend, база даних та їхні зв’язки."],
+    ["spark","Карта думок","Створи карту думок для нового проєкту: мета, ідеї, ресурси, етапи та результати."],
+    ["check","План роботи","Створи схему плану роботи над проєктом: підготовка, виконання, перевірка та запуск."]
+  ];
   return h("section",{className:"ai-panel"},
-    h("div",{className:"sheet-emblem"},h(T,{name:"spark",size:25})),
-    h("h2",null,"Orbit AI"),
-    h("p",{className:"muted"},"Створюйте редаговані схеми, карти думок і плани за текстовим описом."),
-    h("form",{onSubmit:generate},
-      h("div",{className:"ai-connection"},
-        h("h3",null,"Підключення API"),
-        field("URL API",endpoint,setEndpoint,{type:"url",placeholder:"https://provider.example/v1",required:true,maxLength:500}),
-        field("Модель",model,setModel,{placeholder:"ID моделі від провайдера",required:true,maxLength:200}),
-        field("API-ключ (якщо потрібен)",key,setKey,{type:showKey?"text":"password",autoComplete:"off",placeholder:"Вставте ключ",maxLength:2000}),
-        h("div",{className:"ai-row"},h("button",{type:"button",className:"btn",onClick:()=>setShowKey(!showKey),disabled:busy},showKey?"Приховати":"Показати ключ"),h("button",{type:"button",className:"btn",onClick:clear,disabled:busy},"Очистити")),
-        h("p",{className:"ai-hint"},"Ключ зберігається лише в пам’яті вкладки до перезавантаження. Запит і ключ надсилаються безпосередньо на вказаний API. Використовуйте лише довірений endpoint та обмежений ключ; провайдер може стягувати плату. Потрібна підтримка CORS.")
-      ),
-      h("label",{className:"field-label"},"Що побудувати?",h("textarea",{value:prompt,onChange:e=>{setPrompt(e.target.value);setPreview(null)},placeholder:"Наприклад: схема роботи сайту — клієнт, сервер, база даних",rows:4,maxLength:6000,required:true,disabled:busy})),
-      h("p",{className:"ai-hint"},"Вміст поточної дошки не надсилається. AI може помилятися — перевірте схему перед додаванням."),
-      h("div",{className:"ai-row"},h("button",{type:"submit",className:"btn primary",disabled:busy},h(T,{name:"spark",size:18}),busy?"Генеруємо…":"Згенерувати схему"),busy&&h("button",{type:"button",className:"btn",onClick:()=>controller.current?.abort()},"Скасувати"))
+    h("header",{className:"ai-top"},
+      h("div",{className:"ai-brand"},h("div",{className:"ai-brand-icon"},h(T,{name:"spark",size:24})),h("div",null,h("h2",null,"Orbit AI"),h("p",null,"Студія генерації схем"))),
+      h("span",{className:"ai-local-label"},h(T,{name:"lock",size:14}),"Власний API")
     ),
-    error&&h("p",{className:"ai-error",role:"alert"},error),
-    preview&&h("div",{className:"ai-preview","aria-live":"polite"},
-      h("h3",null,"Попередній перегляд"),
-      h("p",{className:"muted"},preview.nodes.length+" блоків · "+preview.edges.length+" зв’язків"),
-      h("ol",null,preview.nodes.map(n=>h("li",{key:n.id},n.text))),
-      h("button",{type:"button",className:"btn primary full",onClick:()=>{try{orbitAiInsert(preview,boardId)}catch(e){setError(e.message)}}},"Додати на дошку")
+    h("div",{className:"ai-workspace"},
+      h("form",{className:"ai-compose",onSubmit:generate},
+        h("div",{className:"ai-section-heading"},h("span",{className:"ai-step"},"01"),h("h3",null,"Опишіть ідею")),
+        h("label",{className:"field-label ai-prompt-label"},"Що побудувати?",
+          h("textarea",{value:prompt,onChange:e=>{setPrompt(e.target.value);setPreview(null)},placeholder:"Опишіть процес, структуру або зв’язки, які потрібно візуалізувати…",rows:5,maxLength:6000,required:true,disabled:busy}),
+          h("span",{className:"ai-character-count"},prompt.length+" / 6000")
+        ),
+        h("div",{className:"ai-template-list"},templates.map(([icon,label,value])=>h("button",{type:"button",key:label,className:"ai-template",disabled:busy,onClick:()=>{setPrompt(value);setPreview(null)}},h(T,{name:icon,size:16}),label))),
+        h("div",{className:"ai-connection"},
+          h("button",{type:"button",className:"ai-connection-toggle","aria-expanded":settings,"aria-controls":"orbit-ai-connection-fields",onClick:()=>setSettings(!settings)},
+            h("span",null,h(T,{name:"connect",size:18}),"Підключення API"),
+            h("span",{className:"ai-config-state"},endpoint.trim()&&model.trim()?"Налаштовано":"Потрібне налаштування",h(T,{name:"chevron",size:14}))
+          ),
+          settings&&h("div",{id:"orbit-ai-connection-fields",className:"ai-connection-fields"},
+            field("URL API",endpoint,setEndpoint,{type:"url",placeholder:"https://provider.example/v1",required:true,maxLength:500}),
+            field("Модель",model,setModel,{placeholder:"ID моделі від провайдера",required:true,maxLength:200}),
+            field("API-ключ (якщо потрібен)",key,setKey,{type:showKey?"text":"password",autoComplete:"off",placeholder:"Вставте ключ",maxLength:2000}),
+            h("div",{className:"ai-row"},h("button",{type:"button",className:"btn",onClick:()=>setShowKey(!showKey),disabled:busy},showKey?"Приховати":"Показати ключ"),h("button",{type:"button",className:"btn",onClick:clear,disabled:busy},"Очистити")),
+            h("p",{className:"ai-hint"},"Ключ залишається лише в пам’яті вкладки. Запит і ключ надсилаються на вказаний API. Використовуйте довірений endpoint та обмежений ключ; можливі витрати. Потрібен CORS.")
+          )
+        ),
+        h("div",{className:"ai-row ai-generate-row"},h("button",{type:"submit",className:"btn primary",disabled:busy},h(T,{name:"spark",size:18}),busy?"Генеруємо…":"Згенерувати схему"),busy&&h("button",{type:"button",className:"btn",onClick:()=>controller.current?.abort()},"Скасувати")),
+        h("p",{className:"ai-hint"},h(T,{name:"lock",size:13})," Вміст дошки не надсилається AI.")
+      ),
+      h("section",{className:"ai-result","aria-live":"polite","aria-busy":busy},
+        h("div",{className:"ai-section-heading"},h("span",{className:"ai-step"},"02"),h("h3",null,"Попередній перегляд"),preview&&h("span",{className:"ai-result-count"},preview.nodes.length+" блоків · "+preview.edges.length+" зв’язків")),
+        error&&h("p",{className:"ai-error",role:"alert"},error),
+        preview?h("div",{className:"ai-preview"},
+          h(OrbitAiPreview,{graph:preview}),
+          h("details",{className:"ai-node-details"},h("summary",null,"Переглянути весь текст блоків"),h("ol",null,preview.nodes.map(n=>h("li",{key:n.id},n.text)))),
+          h("p",{className:"ai-hint"},"Перевірте результат. Схему можна редагувати після додавання."),
+          h("button",{type:"button",className:"btn primary full",onClick:()=>{try{orbitAiInsert(preview,boardId)}catch(e){setError(e.message)}}},h(T,{name:"plus",size:18}),"Додати на дошку")
+        ):h("div",{className:"ai-empty"},
+          h("div",{className:"ai-empty-graphic","aria-hidden":"true"},h(T,{name:busy?"clock":"layout",size:42})),
+          h("strong",null,busy?"Створюємо вашу схему":"Тут з’явиться ваша схема"),
+          h("p",null,busy?"Модель обробляє запит. Можна скасувати генерацію.":"Опишіть ідею або виберіть шаблон. AI створить блоки та зв’язки між ними.")
+        )
+      )
     )
   );
 }
