@@ -5,7 +5,14 @@ The checked-in root index.html is generated, self-contained output. Do not edit 
 ## Source layout
 
 - src/index.template.html — document structure, metadata and source placeholders.
-- src/styles/ — base styles, overrides and current interface styles in original cascade order.
+- src/styles/base.css — legacy base and utility styles.
+- src/styles/overrides.css — chart layout and components.
+- src/styles/interface.css — inherited interface layout and responsive rules.
+- src/styles/theme.css — shared design tokens and matte component theme.
+- src/styles/dashboard.css — workspace navigation and responsive cards.
+- src/styles/motion.css — finite animations and reduced-motion support.
+
+Styles load in this order. Keep new visual decisions in theme.css, dashboard-specific layout in dashboard.css and motion in motion.css. Legacy layout rules remain for compatibility.
 - src/runtime/vendor-react.js.part — existing bundled React 18.3.1 runtime and enclosing scope.
 - src/runtime/board-state.js.part — board state, persistence, history and import/export logic.
 - src/runtime/icons.js.part — optional icon font loader with SVG fallback.
